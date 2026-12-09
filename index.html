@@ -363,7 +363,7 @@ world.addEventListener('postStep', () => {
     const w = (isBall ? 16 : 11) + Math.random() * 10;
     pin.angularVelocity.set(-kax.x * w + (Math.random() - .5) * 6, (Math.random() - .5) * 10, -kax.z * w + (Math.random() - .5) * 6);
     pin.wakeUp();
-    if (isBall) SND.clack(1);
+    if (isBall && performance.now() - lastCrash > 150) { lastCrash = performance.now(); SND.crash(); }
   });
   kicks.clear();
 });
@@ -445,14 +445,30 @@ function noise(dur, freq, vol = .25, q = 1) {
 }
 const SND = {
   throw: () => tone(160, .2, 'sine', .25, 0, .5),
-  clack: v => { tone(900 + Math.random() * 500, .08, 'triangle', .12 * v); noise(.12, 1800, .25 * v, 1.5); },
+  // ピンの おと：きもちいい「カーン」（ドレミの おとで ランダム）＋ ちいさな カチッ
+  clack: v => {
+    const f = [1319, 1568, 1760, 2093, 2349, 2637][Math.floor(Math.random() * 6)];
+    tone(f, .16, 'sine', .13 * v); tone(f * 2, .09, 'triangle', .05 * v);
+    noise(.05, 5200, .22 * v, .9);
+  },
+  // ボールが ピンに あたった しゅんかん：「ガシャーン！」
+  crash: () => {
+    noise(.45, 2600, .38, .5); noise(.3, 6500, .22, .7);
+    tone(190, .22, 'sine', .3, 0, .45);
+    [2093, 2637, 3136].forEach((f, i) => tone(f, .3, 'sine', .08, i * .03));
+  },
+  // ガターに おちた しゅんかん：「ゴトン」＋ ころころ
+  gutterIn: () => {
+    tone(150, .22, 'sine', .3, 0, .4); noise(.18, 500, .35, 1.2);
+    [0, .09, .2].forEach(d => noise(.05, 900, .12, 3));
+  },
   strike: () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .25, 'triangle', .18, .1 + i * .09)),
   spare: () => [659, 784, 1046].forEach((f, i) => tone(f, .25, 'triangle', .18, .1 + i * .1)),
-  gutter: () => tone(300, .5, 'triangle', .15, 0, .5),
+  gutter: () => [392, 330, 262].forEach((f, i) => tone(f, .25, 'triangle', .14, i * .16)),
   whistle: () => { tone(2100, .35, 'sine', .12); tone(2150, .35, 'sine', .08); },
   end: () => [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, .3, 'triangle', .18, i * .12)),
 };
-let lastClack = 0;
+let lastClack = 0, lastCrash = 0;
 const kicks = new Map();
 function onPinHit(e) {
   const me = e.target, other = e.body;
@@ -715,7 +731,7 @@ function update(dt) {
   world.step(1 / 120, dt, 8);
   if (ballBody.world) {
     ballMesh.position.copy(ballBody.position); ballMesh.quaternion.copy(ballBody.quaternion);
-    if (roll && !roll.passed && Math.abs(ballBody.position.x) > LANE_HW + 0.02 && ballBody.position.z > HEAD_Z + 0.3) roll.gutter = true;
+    if (roll && !roll.passed && Math.abs(ballBody.position.x) > LANE_HW + 0.02 && ballBody.position.z > HEAD_Z + 0.3 && !roll.gutter) { roll.gutter = true; SND.gutterIn(); }
     if (ballBody.position.y < -2) { world.removeBody(ballBody); ballMesh.visible = false; }
   }
   if (ballMesh.visible && ballMesh.scale.x < 1) ballMesh.scale.setScalar(Math.min(1, ballMesh.scale.x + dt * 5));
@@ -755,7 +771,7 @@ function update(dt) {
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').classList.remove('show'); }
   placeArrows();
 }
-let arrowY = null;
+let arrowY = null, viewDy = 0;
 const camBaseCam = new THREE.PerspectiveCamera();
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 function placeArrows() {
@@ -787,8 +803,13 @@ function resize() {
   if (asp < 0.8) { camera.fov = 62; camBase.pos.set(0, 1.35, 2.0); camBase.look.set(0, -0.6, -6); }
   else if (asp < 1.2) { camera.fov = 52; camBase.pos.set(0, 1.3, 2.1); camBase.look.set(0, -0.45, -6); }
   else { camera.fov = 44; camBase.pos.set(0, 1.3, 2.4); camBase.look.set(0, -0.75, -6); }
-  camera.updateProjectionMatrix();
+  camera.clearViewOffset(); camera.updateProjectionMatrix();
   camBaseCam.copy(camera); camBaseCam.position.copy(camBase.pos); camBaseCam.lookAt(camBase.look); camBaseCam.updateMatrixWorld(true); camBaseCam.updateProjectionMatrix(); arrowY = null;
+  // ボールの したが ゲージ（よわい／つよい）に かぶらないよう、えを うえに ずらす
+  tmpC.set(0, 0, 0.4).project(camBaseCam);
+  const ballBottom = (1 - tmpC.y) / 2 * h + 8, limit = h - 100;
+  viewDy = clamp(ballBottom - limit, 0, h * 0.3);
+  if (viewDy > 0) { camera.setViewOffset(w, h, 0, viewDy, w, h); camBaseCam.setViewOffset(w, h, 0, viewDy, w, h); }
   const d = Math.min(devicePixelRatio, 2);
   trail.width = w * d; trail.height = h * d; trail._dpr = d;
 }
