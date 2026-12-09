@@ -444,11 +444,12 @@ function noise(dur, freq, vol = .25, q = 1) {
 }
 const SND = {
   throw: () => tone(160, .2, 'sine', .25, 0, .5),
-  // ピンの おと：きもちいい「カーン」（ドレミの おとで ランダム）＋ ちいさな カチッ
+  // ピンの おと：きの ぶつかる「コン」「カラッ」（ひくめで かわいた おと）
   clack: v => {
-    const f = [1319, 1568, 1760, 2093, 2349, 2637][Math.floor(Math.random() * 6)];
-    tone(f, .16, 'sine', .13 * v); tone(f * 2, .09, 'triangle', .05 * v);
-    noise(.05, 5200, .22 * v, .9);
+    const f = 260 + Math.random() * 220;
+    tone(f, .09, 'triangle', .22 * v, 0, .6);
+    tone(f * 1.9, .05, 'sine', .06 * v, 0, .7);
+    noise(.07, 700 + Math.random() * 500, .3 * v, 1.1);
   },
   // ガターに おちた しゅんかん：「ゴトン」＋ ころころ
   gutterIn: () => {
