@@ -41,8 +41,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 @keyframes bob{50%{transform:translateY(-8px)}}
 #msg{font-size:clamp(20px,5.5vw,28px);font-weight:700;background:rgba(255,255,255,.94);border-radius:14px;padding:5px 16px;opacity:0;transition:opacity .2s;text-align:center}
 #msg.show{opacity:1}
-.arrow{position:fixed;z-index:6;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:3px solid #fff3b0;background:rgba(255,200,40,.95);color:#3a2300;font-size:24px;font-weight:700;display:none;align-items:center;justify-content:center;box-shadow:0 0 14px rgba(255,210,70,.7),0 3px 0 rgba(0,0,0,.45);padding:0}
-.arrow:active{transform:scale(.9);background:#fff;color:#3a2300}
+.arrow{position:fixed;z-index:6;width:64px;height:72px;margin:-36px 0 0 -32px;border:none;background:none;color:#ffd84a;font-size:56px;line-height:1;font-weight:700;display:none;align-items:center;justify-content:center;text-shadow:0 0 12px rgba(255,210,70,.8),0 3px 0 rgba(0,0,0,.6);padding:0}
+.arrow:active{transform:scale(.85);color:#fff}
 #gaugeWrap{width:min(86vw,420px)}
 #gauge{position:relative;height:18px;border-radius:9px;border:3px solid #fff;box-shadow:0 2px 0 rgba(0,0,0,.3);
   background:linear-gradient(90deg,#8ec5ff 0%,#8ec5ff 29.4%,#6fdc6f 29.4%,#6fdc6f 55.9%,#ffb36b 55.9%,#ffb36b 100%)}
@@ -222,8 +222,6 @@ const laneTex = canvasTex(256, 1024, (g, w, h) => {
   for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? 'rgba(140,80,20,.08)' : 'rgba(255,255,255,.06)'; g.fillRect(i * 16, 0, 16, h); g.fillStyle = 'rgba(90,50,10,.25)'; g.fillRect(i * 16, 0, 1, h); }
   const zToY = z => h - (z + 1.5) / laneLen * h;   // z=-1.5..LANE_END
   const xToX = x => (x / LANE_HW + 1) / 2 * w;
-  // ファウルライン
-  g.fillStyle = '#222'; g.fillRect(0, zToY(-0.5) - 3, w, 6);
   // スパット（矢印）
   g.fillStyle = '#5a2fb0';
   for (let i = -3; i <= 3; i++) {
@@ -244,9 +242,9 @@ function buildLane(x0, withTex) {
   const lane = new THREE.Mesh(new THREE.BoxGeometry(LANE_HW * 2, 0.1, laneLen),
     new THREE.MeshStandardMaterial({ map: withTex ? laneTex : null, color: withTex ? 0xffffff : 0xcfa06a, roughness: .25, metalness: .05 }));
   lane.position.set(0, -0.05, (1.5 + LANE_END) / 2); lane.receiveShadow = true; g.add(lane);
-  const gm = new THREE.MeshStandardMaterial({ color: 0x3a3550, roughness: .6, metalness: .3 });
+  const gm = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: .5, metalness: .2 });
   for (const s of [-1, 1]) {
-    const gut = new THREE.Mesh(new THREE.CylinderGeometry(GUTTER_W / 2, GUTTER_W / 2, laneLen, 16, 1, true, Math.PI / 2, Math.PI), gm);
+    const gut = new THREE.Mesh(new THREE.CylinderGeometry(GUTTER_W / 2, GUTTER_W / 2, laneLen, 16, 1, true, -Math.PI / 2, Math.PI), gm);
     gut.material.side = THREE.DoubleSide;
     gut.rotation.x = Math.PI / 2; gut.position.set(s * (LANE_HW + GUTTER_W / 2), 0, (1.5 + LANE_END) / 2); g.add(gut);
     const cap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, laneLen), new THREE.MeshStandardMaterial({ color: 0x2a2440 }));
@@ -307,11 +305,17 @@ const blobTex = canvasTex(64, 64, (g, w, h) => {
   gr.addColorStop(0, 'rgba(0,0,0,.95)'); gr.addColorStop(.6, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
-function makeBlob(r) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+function makeBlob(r, op = 0.5) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.004; m.renderOrder = 1; m.visible = false; scene.add(m); return m;
 }
-const ballBlob = makeBlob(0.17);
+const ballBlob = makeBlob(0.13, 0.45);
+// となりの レーンにも ピンを たてておく（みためだけ）
+for (const x0 of [-2.1, 2.1, -4.2, 4.2]) pinSpots().forEach(sp => {
+  const m = new THREE.Mesh(pinGeo, pinMat); m.position.set(x0 + sp.x, PIN_H / 2 + 0.001, sp.z); m.castShadow = true; scene.add(m);
+  const bl = makeBlob(0.1, 0.5); bl.visible = true; bl.position.set(x0 + sp.x, 0.004, sp.z);
+});
+
 
 // ===== 物理 =====
 const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -G * 1.35, 0) });   // すこし つよい じゅうりょくで キビキビ
@@ -328,7 +332,7 @@ const addStatic = (shape, x, y, z, mat, tag) => { const b = new CANNON.Body({ ma
 const midZ = (1.5 + LANE_END) / 2;
 addStatic(new CANNON.Box(new CANNON.Vec3(LANE_HW, 0.05, laneLen / 2)), 0, -0.05, midZ, M.lane, 'lane');
 for (const s of [-1, 1]) {
-  addStatic(new CANNON.Box(new CANNON.Vec3(GUTTER_W / 2, 0.05, laneLen / 2)), s * (LANE_HW + GUTTER_W / 2), -0.05 - 0.07, midZ, M.lane, 'gutter');
+  addStatic(new CANNON.Box(new CANNON.Vec3(GUTTER_W / 2, 0.05, laneLen / 2)), s * (LANE_HW + GUTTER_W / 2), -0.05 - 0.1, midZ, M.lane, 'gutter');
   addStatic(new CANNON.Box(new CANNON.Vec3(0.05, 0.4, laneLen / 2)), s * (LANE_HW + GUTTER_W + 0.05), 0.2, midZ, M.wall, 'wall');
 }
 addStatic(new CANNON.Box(new CANNON.Vec3(4, 0.05, 1.5)), 0, -0.55, LANE_END - 1.5, M.wall, 'pit');
@@ -386,7 +390,7 @@ const pins = SPOTS.map((s, i) => {
   body.sleepSpeedLimit = 0.08; body.sleepTimeLimit = 0.4;
   body.tag = 'pin';
   const mesh = new THREE.Mesh(pinGeo, pinMat); mesh.castShadow = true; scene.add(mesh);
-  const blob = makeBlob(0.17);
+  const blob = makeBlob(0.1, 0.5);
   return { i, body, mesh, spot: s, inPlay: true, blob };
 });
 function placePin(p) {
