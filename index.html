@@ -41,11 +41,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 @keyframes bob{50%{transform:translateY(-8px)}}
 #msg{font-size:clamp(20px,5.5vw,28px);font-weight:700;background:rgba(255,255,255,.94);border-radius:14px;padding:5px 16px;opacity:0;transition:opacity .2s;text-align:center}
 #msg.show{opacity:1}
-.arrow{position:fixed;z-index:6;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:3px solid #fff;background:rgba(122,63,242,.85);color:#fff;font-size:24px;font-weight:700;display:none;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(0,0,0,.35);padding:0;animation:wig 1.4s ease-in-out infinite}
-.arrow:active{transform:scale(.9);background:#ffd84a;color:#5426b0}
-#posL{animation-name:wigL}
-@keyframes wigL{50%{translate:-5px 0}}
-@keyframes wig{50%{translate:5px 0}}
+.arrow{position:fixed;z-index:6;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:3px solid #fff3b0;background:rgba(255,200,40,.95);color:#3a2300;font-size:24px;font-weight:700;display:none;align-items:center;justify-content:center;box-shadow:0 0 14px rgba(255,210,70,.7),0 3px 0 rgba(0,0,0,.45);padding:0}
+.arrow:active{transform:scale(.9);background:#fff;color:#3a2300}
 #gaugeWrap{width:min(86vw,420px)}
 #gauge{position:relative;height:18px;border-radius:9px;border:3px solid #fff;box-shadow:0 2px 0 rgba(0,0,0,.3);
   background:linear-gradient(90deg,#8ec5ff 0%,#8ec5ff 29.4%,#6fdc6f 29.4%,#6fdc6f 55.9%,#ffb36b 55.9%,#ffb36b 100%)}
@@ -167,7 +164,7 @@ const HEAD_Z = -13;                   // 1ばんピン
 const PIN_H = 0.38, PIN_ROW = 0.264, PIN_COL = 0.1525;
 const LANE_END = HEAD_Z - 3 * PIN_ROW - 0.45;
 const IDEAL_SPEED = 1300;             // ちょうどいい スワイプ（px/秒）
-const BASE_V = 7.5;                   // ちょうどいい ときの ボールの速さ（m/秒）
+const BASE_V = 4.6;                   // ちょうどいい ときの ボールの速さ（m/秒）
 const SOLO_FRAMES = 5, DUO_FRAMES = 3;
 const MAXX = LANE_HW - BALL_R - 0.04;   // なげはじめる ばしょの はんい（左右）
 
@@ -304,6 +301,18 @@ function makeBallMesh(hex) {
 const ballMesh = makeBallMesh(COLORS[0].hex);
 function setBallColor(i) { ballMesh.children[0].material.color.setHex(COLORS[i].hex); }
 
+// かげ（ぎじ）：たっている ピンと ボールの したに くろい まるい かげを しく
+const blobTex = canvasTex(64, 64, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(0,0,0,.95)'); gr.addColorStop(.6, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+function makeBlob(r) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.004; m.renderOrder = 1; m.visible = false; scene.add(m); return m;
+}
+const ballBlob = makeBlob(0.17);
+
 // ===== 物理 =====
 const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -G * 1.35, 0) });   // すこし つよい じゅうりょくで キビキビ
 world.allowSleep = true;
@@ -335,7 +344,7 @@ world.addEventListener('postStep', () => {
   kicks.forEach((by, pin) => {
     if (pin.kicked) return;
     pin.kicked = true;
-    const sp = by.velocity.length();
+    const sp = Math.max(by.velocity.length(), by === ballBody ? 6.2 : 0);
     kd.set(pin.position.x - by.position.x, 0, pin.position.z - by.position.z);
     if (kd.length() < 1e-4) kd.set(0, 0, -1);
     kd.normalize();
@@ -377,7 +386,8 @@ const pins = SPOTS.map((s, i) => {
   body.sleepSpeedLimit = 0.08; body.sleepTimeLimit = 0.4;
   body.tag = 'pin';
   const mesh = new THREE.Mesh(pinGeo, pinMat); mesh.castShadow = true; scene.add(mesh);
-  return { i, body, mesh, spot: s, inPlay: true };
+  const blob = makeBlob(0.17);
+  return { i, body, mesh, spot: s, inPlay: true, blob };
 });
 function placePin(p) {
   const b = p.body;
@@ -472,14 +482,14 @@ function startGame() {
 }
 function nFrames() { return players.length === 2 ? DUO_FRAMES : SOLO_FRAMES; }
 function toReady() {
-  state = 'ready'; stateT = 0;
+  state = 'ready'; stateT = 0; camSnap = true;
   if (ballBody.world) world.removeBody(ballBody);
   ballMesh.position.set(startX, BALL_R, 0.4); ballMesh.quaternion.identity(); ballMesh.scale.setScalar(0.01); ballMesh.visible = true;
   standBefore = pins.map(isStanding);
   renderHUD();
 }
 function showBanner(i) {
-  state = 'banner'; stateT = 0;
+  state = 'banner'; stateT = 0; camSnap = true;
   setBallColor(i); ballMesh.visible = false;
   const b = $('banner'); b.textContent = COLORS[i].name + 'の ばん！'; b.style.background = COLORS[i].css; b.classList.add('show');
   renderHUD();
@@ -551,7 +561,7 @@ function throwBall(pRaw, lat, fixedOff, hook = 0) {
   if (state !== 'ready' || stateT < 0.3) return false;
   pRaw = clamp(pRaw, 0.3, 2.0);
   const off = fixedOff ?? aim(lat);
-  const speed = BASE_V * clamp(pRaw, 0.45, 1.8);
+  const speed = BASE_V * clamp(pRaw, 0.5, 1.6);
   const start = new CANNON.Vec3(startX, BALL_R + 0.002, 0.4);
   const dz = HEAD_Z - start.z, dir = new CANNON.Vec3(off, 0, dz); dir.normalize();
   ballBody.position.copy(start);
@@ -560,7 +570,7 @@ function throwBall(pRaw, lat, fixedOff, hook = 0) {
   ballBody.angularVelocity.set(dir.z * speed / BALL_R, 0, -dir.x * speed / BALL_R);
   ballBody.quaternion.set(0, 0, 0, 1);
   ballBody.minVz = speed * 0.7 * -dir.z;
-  ballBody.hook = hook;
+  ballBody.hook = hook * Math.pow(speed / 7.5, 2);   // おそいほど ながく まがるので ぶん おさえる
   world.addBody(ballBody);
   pins.forEach(p => p.body.world && p.body.wakeUp());
   roll = { t: 0, gutter: false, passed: false, settleT: 0 };
@@ -679,16 +689,20 @@ function drawTrail(dt) {
 // ===== カメラ =====
 const camBase = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 60 };
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+const camCache = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+let camSnap = false;
 function camTarget(out, look) {
-  const near = state === 'roll' || state === 'show' || (state === 'settle');
   if (state === 'roll' || state === 'settle' || state === 'show') {
-    const bz = clamp(ballBody.position.z, HEAD_Z + 0.5, 1);
-    const cz = Math.max(bz + 2.8, HEAD_Z + 3.6);
-    const bx = clamp(ballBody.position.x, -0.6, 0.6);
-    out.set(bx * 0.4, lerp(0.75, camBase.pos.y, clamp((cz - (HEAD_Z + 3.6)) / 10, 0, 1)), cz);
-    look.set(bx * 0.2, 0.15, Math.max(bz - 5, HEAD_Z - 0.6));
+    // ボールが ピンの てまえに くるまで おいかけて、そこから さきは カメラを とめる
+    if (state === 'roll' && ballBody.position.z > HEAD_Z + 0.8) {
+      const bz = clamp(ballBody.position.z, HEAD_Z + 0.5, 1);
+      const cz = Math.max(bz + 2.8, HEAD_Z + 3.6);
+      const bx = clamp(ballBody.position.x, -0.6, 0.6);
+      camCache.pos.set(bx * 0.4, lerp(0.75, camBase.pos.y, clamp((cz - (HEAD_Z + 3.6)) / 10, 0, 1)), cz);
+      camCache.look.set(bx * 0.2, 0.15, Math.max(bz - 5, HEAD_Z - 0.6));
+    }
+    out.copy(camCache.pos); look.copy(camCache.look);
   } else { out.copy(camBase.pos); look.copy(camBase.look); out.x += startX * 0.5; look.x += startX * 0.15; }
-  return near;
 }
 
 // ===== まいフレーム =====
@@ -701,6 +715,14 @@ function update(dt) {
     if (ballBody.position.y < -2) { world.removeBody(ballBody); ballMesh.visible = false; }
   }
   if (ballMesh.visible && ballMesh.scale.x < 1) ballMesh.scale.setScalar(Math.min(1, ballMesh.scale.x + dt * 5));
+  pins.forEach(p => {
+    const b = p.body, up = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0));
+    const on = !!b.world && p.mesh.visible && up.y > 0.9 && b.position.y < 0.3 && Math.abs(b.position.x) < LANE_HW + 0.02;
+    p.blob.visible = on; if (on) p.blob.position.set(b.position.x, 0.004, b.position.z);
+  });
+  { const bb = ballBody, on = ballMesh.visible && bb.world && bb.position.y < 0.2 && Math.abs(bb.position.x) < LANE_HW + 0.02;
+    ballBlob.visible = on || (state === 'ready' && ballMesh.visible);
+    if (ballBlob.visible) ballBlob.position.set(on ? bb.position.x : ballMesh.position.x, 0.004, on ? bb.position.z : ballMesh.position.z); }
   pins.forEach(p => { if (p.body.world) { p.mesh.position.copy(p.body.position); p.mesh.quaternion.copy(p.body.quaternion); if (p.body.position.y < -1.5) { world.removeBody(p.body); p.mesh.visible = false; } } });
   if (rollGain) {
     const v = ballBody.world && ballBody.position.y > -0.05 && ballBody.position.y < 0.2 ? ballBody.velocity.length() : 0;
@@ -723,24 +745,25 @@ function update(dt) {
   camTarget(tmpA, tmpB);
   const k = 1 - Math.exp(-dt * (state === 'roll' ? 6 : 3));
   if (state === 'menu') { const t = performance.now() / 1000; tmpA.x += Math.sin(t * .3) * 0.4; }
-  camPos.lerp(tmpA, k); camLook.lerp(tmpB, k);
+  if (camSnap) { camPos.copy(tmpA); camLook.copy(tmpB); camSnap = false; }
+  else { camPos.lerp(tmpA, k); camLook.lerp(tmpB, k); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').classList.remove('show'); }
   placeArrows();
 }
+let arrowY = null;
+const camBaseCam = new THREE.PerspectiveCamera();
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 function placeArrows() {
   const show = state === 'ready' && ballMesh.visible;
   const L = $('posL'), R = $('posR');
   L.style.display = R.style.display = show ? 'flex' : 'none';
   if (!show) return;
-  tmpC.copy(ballMesh.position).project(camera);
-  const cx = (tmpC.x + 1) / 2 * innerWidth, cy = (1 - tmpC.y) / 2 * innerHeight;
-  tmpC.copy(ballMesh.position); tmpC.x += BALL_R; tmpC.project(camera);
-  const r = Math.abs((tmpC.x + 1) / 2 * innerWidth - cx);
-  const gap = r + 44;
-  L.style.left = clamp(cx - gap, 34, innerWidth - 34) + 'px'; L.style.top = cy + 'px';
-  R.style.left = clamp(cx + gap, 34, innerWidth - 34) + 'px'; R.style.top = cy + 'px';
+  // がめんの ひだりと みぎに こていする（ボールには ついていかない）
+  if (arrowY == null) { tmpC.set(0, BALL_R, 0.4).project(camBaseCam); arrowY = (1 - tmpC.y) / 2 * innerHeight; }
+  const gap = Math.min(innerWidth / 2 - 40, 240), cx = innerWidth / 2;
+  L.style.left = (cx - gap) + 'px'; R.style.left = (cx + gap) + 'px';
+  L.style.top = R.style.top = arrowY + 'px';
   L.style.opacity = startX <= -MAXX + 1e-3 ? .35 : 1;
   R.style.opacity = startX >= MAXX - 1e-3 ? .35 : 1;
 }
@@ -761,6 +784,7 @@ function resize() {
   else if (asp < 1.2) { camera.fov = 52; camBase.pos.set(0, 1.3, 2.1); camBase.look.set(0, -0.45, -6); }
   else { camera.fov = 44; camBase.pos.set(0, 1.3, 2.4); camBase.look.set(0, -0.75, -6); }
   camera.updateProjectionMatrix();
+  camBaseCam.copy(camera); camBaseCam.position.copy(camBase.pos); camBaseCam.lookAt(camBase.look); camBaseCam.updateMatrixWorld(true); camBaseCam.updateProjectionMatrix(); arrowY = null;
   const d = Math.min(devicePixelRatio, 2);
   trail.width = w * d; trail.height = h * d; trail._dpr = d;
 }
