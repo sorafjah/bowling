@@ -37,16 +37,15 @@ button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulatio
 #pinMap{width:66px;height:56px;background:rgba(0,0,0,.6);border-radius:12px;padding:4px}
 
 #bottom{position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:5;padding:0 10px}
-#hint{font-size:clamp(20px,5.5vw,28px);font-weight:700;color:#fff;text-shadow:0 2px 0 #000,0 0 8px #000;animation:bob 1.2s ease-in-out infinite;text-align:center}
+#hint{position:fixed;left:0;right:0;top:56%;font-size:clamp(20px,5.5vw,28px);font-weight:700;color:#fff;text-shadow:0 2px 0 #000,0 0 8px #000;animation:bob 1.2s ease-in-out infinite;text-align:center}
 @keyframes bob{50%{transform:translateY(-8px)}}
 #msg{font-size:clamp(20px,5.5vw,28px);font-weight:700;background:rgba(255,255,255,.94);border-radius:14px;padding:5px 16px;opacity:0;transition:opacity .2s;text-align:center}
 #msg.show{opacity:1}
-#posRow{pointer-events:auto;display:flex;align-items:center;gap:8px;width:min(92vw,460px);visibility:hidden}
-#posRow button{flex:0 0 auto;min-width:56px;min-height:56px;font-size:24px;font-weight:700;border-radius:14px;border:3px solid #fff;background:rgba(0,0,0,.6);color:#fff;padding:0}
-#posRow button:active{background:rgba(122,63,242,.9)}
-#posTrack{position:relative;flex:1;height:48px;border-radius:24px;background:rgba(0,0,0,.6);border:3px solid #fff;touch-action:none}
-#posTrack::before{content:'ボールの ばしょ';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.7);font-size:15px;font-weight:700;pointer-events:none}
-#posHandle{position:absolute;top:50%;left:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:#ffd84a;border:3px solid #d99a00;box-shadow:0 2px 0 rgba(0,0,0,.4);pointer-events:none}
+.arrow{position:fixed;z-index:6;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:3px solid #fff;background:rgba(122,63,242,.85);color:#fff;font-size:24px;font-weight:700;display:none;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(0,0,0,.35);padding:0;animation:wig 1.4s ease-in-out infinite}
+.arrow:active{transform:scale(.9);background:#ffd84a;color:#5426b0}
+#posL{animation-name:wigL}
+@keyframes wigL{50%{translate:-5px 0}}
+@keyframes wig{50%{translate:5px 0}}
 #gaugeWrap{width:min(86vw,420px)}
 #gauge{position:relative;height:18px;border-radius:9px;border:3px solid #fff;box-shadow:0 2px 0 rgba(0,0,0,.3);
   background:linear-gradient(90deg,#8ec5ff 0%,#8ec5ff 29.4%,#6fdc6f 29.4%,#6fdc6f 55.9%,#ffb36b 55.9%,#ffb36b 100%)}
@@ -107,7 +106,6 @@ h1{font-size:clamp(34px,10vw,48px);margin:2px 0 4px;color:#7a3ff2}
 </div>
 
 <div id="bottom">
-  <div id="posRow"><button id="posL" aria-label="ひだりへ">◀</button><div id="posTrack"><div id="posHandle"></div></div><button id="posR" aria-label="みぎへ">▶</button></div>
   <div id="hint">ゆびで うえに シュッ！</div>
   <div id="msg"></div>
   <div id="gaugeWrap">
@@ -117,12 +115,14 @@ h1{font-size:clamp(34px,10vw,48px);margin:2px 0 4px;color:#7a3ff2}
 </div>
 
 <div id="banner"></div>
+<button class="arrow" id="posL" aria-label="ひだりへ">◀</button>
+<button class="arrow" id="posR" aria-label="みぎへ">▶</button>
 
 <div class="overlay show" id="startScr">
   <div class="panel">
     <h1>ボウリング</h1>
     <p class="sub main">うえに スワイプして ボールを ころがそう！<br>ピンを たくさん たおそう</p>
-    <p class="sub key">だいじなのは「<b>むき</b>」と「<b>はやさ</b>」。<br>ながさは かんけい ないよ<br>したの バーで ボールの ばしょも うごかせるよ</p>
+    <p class="sub key">だいじなのは「<b>むき</b>」と「<b>はやさ</b>」。<br>ながさは かんけい ないよ<br>◀▶で ボールの ばしょを かえられる<br>ゆびを まげて スワイプすると カーブ！</p>
     <div class="row"><div class="label">あそびかた</div>
       <div class="opts" data-key="mode">
         <button class="opt on" data-v="solo">ひとりで<small>5フレーム</small></button>
@@ -270,7 +270,7 @@ for (let i = 0; i < 5; i++) {
 const pit = new THREE.Mesh(new THREE.BoxGeometry(14, 0.1, 2), new THREE.MeshStandardMaterial({ color: 0x0a0812 }));
 pit.position.set(0, -0.5, LANE_END - 0.8); scene.add(pit);
 const kick = new THREE.MeshStandardMaterial({ color: 0x2c2448 });
-for (const s of [-1, 1]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.7, 3), kick); k.position.set(s * (LANE_HW + GUTTER_W + 0.1), 0.3, HEAD_Z - 0.9); scene.add(k); }
+for (const s of [-1, 1]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 3), kick); k.position.set(s * (LANE_HW + GUTTER_W + 0.1), 0.6, HEAD_Z - 0.9); scene.add(k); }
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), new THREE.MeshStandardMaterial({ color: 0x2a2140 }));
 floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.01, 4); scene.add(floor);
 for (let i = 0; i < 8; i++) {
@@ -305,7 +305,7 @@ const ballMesh = makeBallMesh(COLORS[0].hex);
 function setBallColor(i) { ballMesh.children[0].material.color.setHex(COLORS[i].hex); }
 
 // ===== 物理 =====
-const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -G, 0) });
+const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -G * 1.35, 0) });   // すこし つよい じゅうりょくで キビキビ
 world.allowSleep = true;
 world.solver.iterations = 12;
 const M = { ball: new CANNON.Material(), pin: new CANNON.Material(), lane: new CANNON.Material(), wall: new CANNON.Material() };
@@ -323,15 +323,47 @@ for (const s of [-1, 1]) {
   addStatic(new CANNON.Box(new CANNON.Vec3(0.05, 0.4, laneLen / 2)), s * (LANE_HW + GUTTER_W + 0.05), 0.2, midZ, M.wall, 'wall');
 }
 addStatic(new CANNON.Box(new CANNON.Vec3(4, 0.05, 1.5)), 0, -0.55, LANE_END - 1.5, M.wall, 'pit');
+for (const s of [-1, 1]) addStatic(new CANNON.Box(new CANNON.Vec3(0.03, 0.65, 1.6)), s * (LANE_HW + GUTTER_W + 0.1), 0.6, HEAD_Z - 0.9, M.wall, 'kick');
 addStatic(new CANNON.Box(new CANNON.Vec3(4, 1.5, 0.1)), 0, 0.5, LANE_END - 1.25, M.wall, 'back');
 
 const ballBody = new CANNON.Body({ mass: 6, material: M.ball, shape: new CANNON.Sphere(BALL_R), linearDamping: 0.02, angularDamping: 0.02 });
 ballBody.allowSleep = false;
+// パッカーン：ぶつかった ピンを いきおいよく とばす
+const kd = new CANNON.Vec3(), kax = new CANNON.Vec3();
+world.addEventListener('postStep', () => {
+  if (!kicks.size) return;
+  kicks.forEach((by, pin) => {
+    if (pin.kicked) return;
+    pin.kicked = true;
+    const sp = by.velocity.length();
+    kd.set(pin.position.x - by.position.x, 0, pin.position.z - by.position.z);
+    if (kd.length() < 1e-4) kd.set(0, 0, -1);
+    kd.normalize();
+    const isBall = by === ballBody;
+    const f = isBall ? 0.95 : 0.8;
+    const fwd = by.velocity.clone(); fwd.y = 0; if (fwd.length() > 1e-4) fwd.normalize();
+    pin.velocity.set(
+      kd.x * sp * f + fwd.x * sp * 0.25 + (Math.random() - .5) * 0.8,
+      (isBall ? 1.6 : 0.9) + Math.random() * (isBall ? 1.8 : 1.0),
+      kd.z * sp * f + fwd.z * sp * 0.25);
+    kax.set(-kd.z, 0, kd.x);   // たおれる むきの じく
+    const w = (isBall ? 16 : 11) + Math.random() * 10;
+    pin.angularVelocity.set(-kax.x * w + (Math.random() - .5) * 6, (Math.random() - .5) * 10, -kax.z * w + (Math.random() - .5) * 6);
+    pin.wakeUp();
+    if (isBall) SND.clack(1);
+  });
+  kicks.clear();
+});
 // ボールは おもいので、ピンに あたっても あまり おそくならない（ピンの あいだで とまらないように）
 world.addEventListener('postStep', () => {
   const b = ballBody;
   if (!b.world) return;
   if (b.position.z > LANE_END && b.position.y > BALL_R - 0.02 && b.velocity.y > 0) b.velocity.y = 0;
+  // カーブ：レーンの とちゅうから まがる
+  if (b.hook && b.position.z < -5.5 && b.position.z > HEAD_Z + 0.2 && Math.abs(b.position.x) < LANE_HW) {
+    b.velocity.x += b.hook * 1.05 * (1 / 120);
+    b.angularVelocity.y = b.hook * 6;
+  }
   if (b.position.z < HEAD_Z + 0.4 && b.position.z > LANE_END && b.minVz) {
     if (b.velocity.z > -b.minVz) b.velocity.z = -b.minVz;
     if (b.position.y > BALL_R + 0.03) b.position.y = BALL_R + 0.03;
@@ -349,6 +381,7 @@ const pins = SPOTS.map((s, i) => {
 });
 function placePin(p) {
   const b = p.body;
+  b.kicked = false;
   b.position.set(p.spot.x, PIN_H / 2 + 0.001, p.spot.z);
   b.quaternion.set(0, 0, 0, 1);
   b.velocity.setZero(); b.angularVelocity.setZero();
@@ -406,7 +439,12 @@ const SND = {
   end: () => [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, .3, 'triangle', .18, i * .12)),
 };
 let lastClack = 0;
+const kicks = new Map();
 function onPinHit(e) {
+  const me = e.target, other = e.body;
+  if (other === ballBody || (other.tag === 'pin' && other.velocity.length() > 0.8)) {
+    if (!me.kicked && !kicks.has(me)) kicks.set(me, other);
+  }
   const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
   const now = performance.now();
   if (v < 0.5 || now - lastClack < 35) return;
@@ -480,32 +518,20 @@ function renderHUD() {
 }
 
 // ----- なげはじめる ばしょ（左右）-----
-const posTrack = $('posTrack'), posHandle = $('posHandle');
 function setStartX(x) {
   startX = clamp(x, -MAXX, MAXX);
-  posHandle.style.left = `calc(21px + (100% - 42px) * ${(startX / MAXX + 1) / 2})`;
   if (state === 'ready' || state === 'menu' || state === 'banner') ballMesh.position.x = startX;
 }
-let posDrag = false;
-function posFromEvent(e) {
-  const r = posTrack.getBoundingClientRect();
-  const t = clamp((e.clientX - r.left - 21) / Math.max(1, r.width - 42), 0, 1);
-  if (state === 'ready') setStartX((t * 2 - 1) * MAXX);
-}
-posTrack.addEventListener('pointerdown', e => { ensureAudio(); posDrag = true; try { posTrack.setPointerCapture(e.pointerId); } catch (_) {} posFromEvent(e); });
-posTrack.addEventListener('pointermove', e => { if (posDrag) posFromEvent(e); });
-posTrack.addEventListener('pointerup', () => { posDrag = false; });
-posTrack.addEventListener('pointercancel', () => { posDrag = false; });
 let holdTimer = null;
 function holdMove(dir) {
-  const step = () => { if (state === 'ready') setStartX(startX + dir * 0.04); };
+  const step = () => { if (state === 'ready') { setStartX(startX + dir * 0.04); tone(500 + startX * 300, .05, 'triangle', .08); } };
   step(); clearInterval(holdTimer); holdTimer = setInterval(step, 90);
 }
 function holdStop() { clearInterval(holdTimer); holdTimer = null; }
 [['posL', -1], ['posR', 1]].forEach(([id, d]) => {
   const b = $(id);
-  b.addEventListener('pointerdown', e => { e.preventDefault(); ensureAudio(); holdMove(d); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, holdStop));
+  b.addEventListener('pointerdown', e => { e.preventDefault(); ensureAudio(); try { b.setPointerCapture(e.pointerId); } catch (_) {} holdMove(d); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, holdStop));
 });
 
 // ----- なげる -----
@@ -521,7 +547,7 @@ function aim(lat) {
   const off = al <= 0.35 ? l * a.k : s * (0.35 * a.k + (al - 0.35) * a.k2);
   return off + (Math.random() + Math.random() - 1) * a.j;
 }
-function throwBall(pRaw, lat, fixedOff) {
+function throwBall(pRaw, lat, fixedOff, hook = 0) {
   if (state !== 'ready' || stateT < 0.3) return false;
   pRaw = clamp(pRaw, 0.3, 2.0);
   const off = fixedOff ?? aim(lat);
@@ -534,6 +560,7 @@ function throwBall(pRaw, lat, fixedOff) {
   ballBody.angularVelocity.set(dir.z * speed / BALL_R, 0, -dir.x * speed / BALL_R);
   ballBody.quaternion.set(0, 0, 0, 1);
   ballBody.minVz = speed * 0.7 * -dir.z;
+  ballBody.hook = hook;
   world.addBody(ballBody);
   pins.forEach(p => p.body.world && p.body.wakeUp());
   roll = { t: 0, gutter: false, passed: false, settleT: 0 };
@@ -628,7 +655,15 @@ canvas.addEventListener('pointerup', e => {
   let a = first;
   for (let i = pts.length - 1; i >= 0; i--) if (last.t - pts[i].t >= 90) { a = pts[i]; break; }
   const dt = Math.max((last.t - a.t) / 1000, 0.016);
-  throwBall(-(last.y - a.y) / dt / IDEAL_SPEED, (last.x - first.x) / Math.max(50, -totalDy));
+  // ゆびの まがりぐあい（ふくらみ）
+  const cx = last.x - first.x, cy = last.y - first.y, cl = Math.hypot(cx, cy);
+  let bulge = 0;
+  pts.forEach(p => { const d = ((p.x - first.x) * cy - (p.y - first.y) * cx) / cl; if (Math.abs(d) > Math.abs(bulge)) bulge = d; });
+  const ratio = bulge / cl;                       // みぎに ふくらむと −（さいごに ひだりへ まがる ゆび）
+  let hook = 0;
+  if (Math.abs(ratio) > 0.1) hook = Math.sign(ratio) * clamp((Math.abs(ratio) - 0.1) / 0.2 + 0.4, 0.4, 1);
+  throwBall(-(last.y - a.y) / dt / IDEAL_SPEED, (last.x - first.x) / Math.max(50, -totalDy), undefined, hook);
+  if (hook) showMsg(hook < 0 ? '← ひだりに カーブ！' : 'みぎに カーブ！ →');
 });
 canvas.addEventListener('pointercancel', () => { dragging = false; });
 function drawTrail(dt) {
@@ -691,9 +726,24 @@ function update(dt) {
   camPos.lerp(tmpA, k); camLook.lerp(tmpB, k);
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').classList.remove('show'); }
-  $('posRow').style.visibility = state === 'ready' ? 'visible' : 'hidden';
+  placeArrows();
 }
-const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
+function placeArrows() {
+  const show = state === 'ready' && ballMesh.visible;
+  const L = $('posL'), R = $('posR');
+  L.style.display = R.style.display = show ? 'flex' : 'none';
+  if (!show) return;
+  tmpC.copy(ballMesh.position).project(camera);
+  const cx = (tmpC.x + 1) / 2 * innerWidth, cy = (1 - tmpC.y) / 2 * innerHeight;
+  tmpC.copy(ballMesh.position); tmpC.x += BALL_R; tmpC.project(camera);
+  const r = Math.abs((tmpC.x + 1) / 2 * innerWidth - cx);
+  const gap = r + 44;
+  L.style.left = clamp(cx - gap, 34, innerWidth - 34) + 'px'; L.style.top = cy + 'px';
+  R.style.left = clamp(cx + gap, 34, innerWidth - 34) + 'px'; R.style.top = cy + 'px';
+  L.style.opacity = startX <= -MAXX + 1e-3 ? .35 : 1;
+  R.style.opacity = startX >= MAXX - 1e-3 ? .35 : 1;
+}
 
 let lastT = performance.now();
 function loop(now) {
@@ -707,7 +757,7 @@ function resize() {
   const w = innerWidth, h = innerHeight, asp = w / h;
   renderer.setSize(w, h, false);
   camera.aspect = asp;
-  if (asp < 0.8) { camera.fov = 62; camBase.pos.set(0, 1.35, 2.0); camBase.look.set(0, -0.35, -6); }
+  if (asp < 0.8) { camera.fov = 62; camBase.pos.set(0, 1.35, 2.0); camBase.look.set(0, -0.6, -6); }
   else if (asp < 1.2) { camera.fov = 52; camBase.pos.set(0, 1.3, 2.1); camBase.look.set(0, -0.45, -6); }
   else { camera.fov = 44; camBase.pos.set(0, 1.3, 2.4); camBase.look.set(0, -0.75, -6); }
   camera.updateProjectionMatrix();
@@ -721,10 +771,10 @@ camPos.copy(camBase.pos); camLook.copy(camBase.look);
 rackAll(); ballMesh.position.set(0, BALL_R, 0.4);
 requestAnimationFrame(loop);
 
-function simThrow(off, p = 1, sx = 0) {
+function simThrow(off, p = 1, sx = 0, hook = 0) {
   setStartX(sx); rackAll(); standBefore = pins.map(isStanding);
   const st = state; state = 'ready'; stateT = 1;
-  throwBall(p, 0, off);
+  throwBall(p, 0, off, hook);
   for (let i = 0; i < 120 * 7; i++) {
     world.step(1 / 120);
     if (i > 120 * 1.5 && (ballBody.position.z < HEAD_Z - 1.2 || ballBody.position.y < -0.3) && !pins.some(q => q.body.world && q.body.velocity.length() > 0.05)) break;
