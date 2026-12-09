@@ -353,6 +353,7 @@ world.addEventListener('postStep', () => {
     if (kd.length() < 1e-4) kd.set(0, 0, -1);
     kd.normalize();
     const isBall = by === ballBody;
+    if (isBall && performance.now() - lastCrash > 150) { lastCrash = performance.now(); SND.bang(); }
     const f = isBall ? 0.95 : 0.8;
     const fwd = by.velocity.clone(); fwd.y = 0; if (fwd.length() > 1e-4) fwd.normalize();
     pin.velocity.set(
@@ -444,16 +445,21 @@ function noise(dur, freq, vol = .25, q = 1) {
 }
 const SND = {
   throw: () => tone(160, .2, 'sine', .25, 0, .5),
-  // ピンの おと：ひょうしぎの ような「カーン」
-  // きの ぼうが なる ときの おと（もとの おと＋2.76ばい＋5.4ばいの ひびき）を かさねる。
-  // たかい ひびきほど はやく きえるので、きの かわいた かんじに なる
+  // ボールが ピンに あたった しゅんかん：「バン！」（ばくはつ）
+  bang: () => {
+    tone(220, .28, 'sine', .55, 0, .22);          // ドスンと おちる ひくい おと
+    tone(110, .35, 'sine', .45, 0, .4);
+    noise(.3, 900, .6, .4);                       // ばくはつの ざわっ
+    noise(.12, 3200, .35, .5);                    // はじける ひびき
+    noise(.02, 6000, .35, .5);                    // さいしょの「パン」
+  },
+  // ピンどうし：「ダ」「ダ」「ダダン」と つらなる ひくい はじける おと
   clack: v => {
-    const f = 620 + Math.random() * 260;
-    tone(f, .26, 'sine', .26 * v);              // カーン の しん
-    tone(f * 2.76, .1, 'sine', .11 * v);        // きの ひびき
-    tone(f * 5.4, .04, 'sine', .05 * v);        // かたさ
-    tone(170, .05, 'sine', .14 * v);            // ぶつかった おもみ
-    noise(.015, 2800, .2 * v, .8);              // あたった しゅんかんの「カッ」
+    const f = 140 + Math.random() * 90;
+    tone(f * 2, .13, 'square', .09 * v, 0, .35);  // ピッチが さがる「ダッ」
+    tone(f, .16, 'sine', .35 * v, 0, .4);         // どうなり
+    noise(.09, 700 + Math.random() * 600, .4 * v, .6);
+    noise(.015, 4000, .2 * v, .6);
   },
   // ガターに おちた しゅんかん：「ゴトン」＋ ころころ
   gutterIn: () => {
