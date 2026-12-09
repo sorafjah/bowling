@@ -16,25 +16,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b1630;font-family:'B
 #trail{pointer-events:none}
 button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 
-#hud{position:fixed;top:0;left:0;right:0;display:none;flex-direction:column;align-items:center;gap:6px;
-  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));pointer-events:none;z-index:5}
+#hud{position:fixed;top:0;left:0;right:0;display:none;flex-direction:column;align-items:center;gap:3px;
+  padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));pointer-events:none;z-index:5}
 #hudRow{display:flex;width:100%;max-width:640px;gap:6px;align-items:stretch}
-.pchip{flex:1;min-width:0;background:rgba(255,255,255,.93);border-radius:14px;padding:5px 8px 6px;box-shadow:0 3px 0 rgba(0,0,0,.25);border:4px solid transparent;transition:transform .2s,opacity .2s}
+.pchip{flex:1;min-width:0;background:rgba(255,255,255,.93);border-radius:14px;padding:2px 8px 3px;box-shadow:0 2px 0 rgba(0,0,0,.25);border:3px solid transparent;transition:transform .2s,opacity .2s}
 .pchip.dim{opacity:.55;transform:scale(.94)}
 .pchip.act{border-color:var(--pc)}
 .ptop{display:flex;align-items:baseline;justify-content:space-between;gap:4px;font-weight:700}
-.pname{font-size:clamp(15px,4vw,20px);color:var(--pc);white-space:nowrap}
-.pscore{font-size:clamp(24px,7vw,34px);line-height:1}
+.pname{font-size:clamp(13px,3.6vw,17px);color:var(--pc);white-space:nowrap}
+.pscore{font-size:clamp(20px,5.5vw,26px);line-height:1}
 .pscore small{font-size:.45em;margin-left:2px}
-.frames{display:flex;gap:3px;margin-top:3px}
-.fr{flex:1;max-width:34px;height:24px;border-radius:6px;border:2px solid #b8c2cc;background:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.frames{display:flex;gap:3px;margin-top:2px}
+.fr{flex:1;max-width:34px;height:17px;border-radius:5px;border:2px solid #b8c2cc;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
 .fr.now{border-color:var(--pc);border-style:dashed}
 .fr.x{background:#ff7a1a;border-color:#d45a00;color:#fff}
 .fr.sp{background:#ffd84a;border-color:#d99a00}
-#quit{pointer-events:auto;flex:0 0 auto;min-height:48px;min-width:64px;font-size:17px;font-weight:700;border-radius:12px;border:3px solid #9ab;background:#fff;padding:0 8px}
+#quit{pointer-events:auto;flex:0 0 auto;min-height:44px;min-width:60px;font-size:16px;font-weight:700;border-radius:12px;border:3px solid #9ab;background:#fff;padding:0 8px}
 #sub{display:flex;gap:8px;align-items:center}
-#frameChip{background:rgba(0,0,0,.6);color:#fff;font-weight:700;font-size:clamp(15px,4vw,19px);border-radius:999px;padding:3px 14px}
-#pinMap{width:66px;height:56px;background:rgba(0,0,0,.6);border-radius:12px;padding:4px}
+#frameChip{background:rgba(0,0,0,.6);color:#fff;font-weight:700;font-size:clamp(13px,3.6vw,16px);border-radius:999px;padding:1px 12px}
+#pinMap{width:50px;height:42px;background:rgba(0,0,0,.6);border-radius:12px;padding:4px}
 
 #bottom{position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:5;padding:0 10px}
 #hint{position:fixed;left:0;right:0;top:56%;font-size:clamp(20px,5.5vw,28px);font-weight:700;color:#fff;text-shadow:0 2px 0 #000,0 0 8px #000;animation:bob 1.2s ease-in-out infinite;text-align:center}
@@ -363,7 +363,6 @@ world.addEventListener('postStep', () => {
     const w = (isBall ? 16 : 11) + Math.random() * 10;
     pin.angularVelocity.set(-kax.x * w + (Math.random() - .5) * 6, (Math.random() - .5) * 10, -kax.z * w + (Math.random() - .5) * 6);
     pin.wakeUp();
-    if (isBall && performance.now() - lastCrash > 150) { lastCrash = performance.now(); SND.crash(); }
   });
   kicks.clear();
 });
@@ -451,12 +450,6 @@ const SND = {
     tone(f, .16, 'sine', .13 * v); tone(f * 2, .09, 'triangle', .05 * v);
     noise(.05, 5200, .22 * v, .9);
   },
-  // ボールが ピンに あたった しゅんかん：「ガシャーン！」
-  crash: () => {
-    noise(.45, 2600, .38, .5); noise(.3, 6500, .22, .7);
-    tone(190, .22, 'sine', .3, 0, .45);
-    [2093, 2637, 3136].forEach((f, i) => tone(f, .3, 'sine', .08, i * .03));
-  },
   // ガターに おちた しゅんかん：「ゴトン」＋ ころころ
   gutterIn: () => {
     tone(150, .22, 'sine', .3, 0, .4); noise(.18, 500, .35, 1.2);
@@ -531,7 +524,7 @@ function renderHUD() {
       fr += `<div class="fr ${cls} ${now ? 'now' : ''}">${txt}</div>`;
     }
     el.style.setProperty('--pc', p.css);
-    el.innerHTML = `<div class="ptop"><span class="pname">${duo ? p.name : 'たおした ピン'}</span><span class="pscore">${total}<small>ぼん</small></span></div><div class="frames">${fr}</div>`;
+    el.innerHTML = `<div class="ptop"><span class="pname">${duo ? p.name : 'たおした ピン'}</span><span class="pscore">${total}<small>本</small></span></div><div class="frames">${fr}</div>`;
     el.classList.toggle('act', duo && i === cur);
     el.classList.toggle('dim', duo && i !== cur);
   });
@@ -612,7 +605,7 @@ function endThrow() {
   if (strike) { popText('ストライク！'); SND.strike(); }
   else if (spare) { popText('スペア！'); SND.spare(); }
   else if (roll.gutter && knocked === 0) { popText('ガター', true); SND.gutter(); }
-  else popText(knocked + 'ほん たおれた！', true);
+  else popText(knocked + '本 たおれた！', true);
   // たおれた ピンを かたづける
   pins.forEach((pp, i) => { if (!now[i]) { if (pp.body.world) world.removeBody(pp.body); pp.mesh.visible = false; pp.inPlay = false; } });
   state = 'show'; stateT = 0;
@@ -642,7 +635,7 @@ function showResult() {
   const strikes = p => p.frames.filter(f => f[0] === 10).length;
   if (!duo) {
     $('resTitle').textContent = 'おしまい！'; $('resTitle').style.color = '';
-    $('resBig').innerHTML = `<span style="color:#7a3ff2">${tot[0]}</span> / ${n * 10} ぼん`;
+    $('resBig').innerHTML = `<span style="color:#7a3ff2">${tot[0]}</span> / ${n * 10} 本`;
     $('resDetail').innerHTML = marks(players[0]) + (strikes(players[0]) ? `<br>ストライク ${strikes(players[0])}かい！` : '');
     const r = tot[0] / (n * 10);
     $('resMsg').textContent = r === 1 ? 'パーフェクト！ すごすぎる！' : r >= .8 ? 'すごい！ ボウリングの めいじん！' : r >= .5 ? 'じょうず！ ナイスボウリング！' : 'ナイス チャレンジ！';
